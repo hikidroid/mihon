@@ -46,6 +46,7 @@ import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.data.export.LibraryExporter
 import eu.kanade.tachiyomi.data.export.LibraryExporter.ExportOptions
+import eu.kanade.tachiyomi.data.hiki.HikiSyncWorker
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.launchOrToast
 import eu.kanade.tachiyomi.util.system.toast
@@ -106,6 +107,7 @@ data object SettingsDataScreen : SearchableSettings {
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
 
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
+            getHikiSyncGroup(),
             getDataGroup(),
             getExportGroup(),
         )
@@ -269,6 +271,59 @@ data object SettingsDataScreen : SearchableSettings {
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(MR.strings.backup_info) + "\n\n" +
                         stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getHikiSyncGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val hikiPreferences = remember { context.appGraph.hikiSyncPreferences }
+        val lastSync by hikiPreferences.lastSync.collectAsState()
+
+        return Preference.PreferenceGroup(
+            title = "Hiki's Library sync",
+            preferenceItems = listOf(
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = hikiPreferences.supabaseUrl,
+                    title = "Supabase URL",
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = hikiPreferences.supabaseKey,
+                    title = "Supabase publishable key",
+                    subtitle = "Tap to change",
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = hikiPreferences.email,
+                    title = "Admin email",
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = hikiPreferences.password,
+                    title = "Admin password",
+                    subtitle = "Tap to change",
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = hikiPreferences.intervalHours,
+                    entries = mapOf(
+                        0 to "Off",
+                        6 to "Every 6 hours",
+                        12 to "Every 12 hours",
+                        24 to "Every day",
+                    ),
+                    title = "Automatic sync",
+                    onValueChanged = {
+                        HikiSyncWorker.setupTask(context, it)
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = "Sync now",
+                    subtitle = lastSync.ifEmpty { "Never synced" },
+                    onClick = {
+                        HikiSyncWorker.startNow(context)
+                        context.toast("Sync started")
+                    },
                 ),
             ),
         )
