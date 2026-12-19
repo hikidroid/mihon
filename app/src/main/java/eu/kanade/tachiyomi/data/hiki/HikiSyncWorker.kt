@@ -226,9 +226,8 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
         val genres = manga.genre.orEmpty().map { it.lowercase() }
         return when {
             genres.any { it.contains("novel") } -> "novel"
-            genres.any {
-                it.contains("manhwa") || it.contains("webtoon") || it.contains("long strip") || it.contains("manhua")
-            } -> "manhwa"
+            genres.any { it.contains("manhua") } -> "manhua"
+            genres.any { it.contains("manhwa") || it.contains("webtoon") || it.contains("long strip") } -> "manhwa"
             else -> "manga"
         }
     }
