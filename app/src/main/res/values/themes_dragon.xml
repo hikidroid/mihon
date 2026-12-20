@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--== Dragon Theme ==-->
+    <style name="Theme.Tachiyomi.Dragon">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/dragon_primary</item>
+        <item name="colorOnPrimary">@color/dragon_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/dragon_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/dragon_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/dragon_inversePrimary</item>
+        <item name="colorSecondary">@color/dragon_secondary</item>
+        <item name="colorOnSecondary">@color/dragon_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/dragon_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/dragon_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/dragon_tertiary</item>
+        <item name="colorOnTertiary">@color/dragon_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/dragon_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/dragon_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/dragon_background</item>
+        <item name="colorOnBackground">@color/dragon_onBackground</item>
+        <item name="colorSurface">@color/dragon_surface</item>
+        <item name="colorOnSurface">@color/dragon_onSurface</item>
+        <item name="colorSurfaceVariant">@color/dragon_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/dragon_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/dragon_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/dragon_inverseOnSurface</item>
+        <item name="colorError">@color/dragon_error</item>
+        <item name="colorOnError">@color/dragon_onError</item>
+        <item name="colorErrorContainer">@color/dragon_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/dragon_onErrorContainer</item>
+        <item name="colorOutline">@color/dragon_outline</item>
+        <item name="colorOutlineVariant">@color/dragon_outlineVariant</item>
+        <item name="scrimBackground">@color/dragon_scrim</item>
+        <item name="colorSurfaceBright">@color/dragon_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/dragon_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/dragon_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/dragon_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/dragon_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/dragon_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/dragon_surfaceContainerLowest</item>
+    </style>
+
+</resources>

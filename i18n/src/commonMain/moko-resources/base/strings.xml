@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Mihon</string>
+    <string name="app_name" translatable="false">Dragon Scroll</string>
 
     <!-- Generic strings -->
     <string name="on">On</string>
@@ -230,6 +230,7 @@
     <string name="theme_monet">Dynamic</string>
     <string name="theme_catppuccin">Catppuccin</string>
     <string name="theme_tokyonight">Tokyo Night</string>
+    <string name="theme_dragon">Dragon</string>
     <string name="theme_greenapple">Green Apple</string>
     <string name="theme_lavender">Lavender</string>
     <string name="theme_midnightdusk">Midnight Dusk</string>
