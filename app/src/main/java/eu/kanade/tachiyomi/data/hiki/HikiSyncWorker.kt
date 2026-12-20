@@ -74,7 +74,16 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
 
     @Inject private lateinit var json: Json
 
-    private data class Existing(val id: Long?, val status: String?, val chapter: String?)
+    private data class LibraryRow(
+        val id: Long,
+        val mihonId: Long?,
+        val title: String,
+        val type: String?,
+        val status: String?,
+        val chapter: String?,
+    )
+
+    private class LibraryIndex(val byMihonId: Map<Long, LibraryRow>, val byKey: Map<String, LibraryRow>)
 
     override suspend fun doWork(): Result {
         graph.inject(this)
@@ -101,17 +110,20 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
         }
 
         val token = login(baseUrl, key, email, password)
-        val existing = fetchExisting(baseUrl, key, token)
-
-        val newRows = mutableListOf<JsonObject>()
-        var updated = 0
+        val library = fetchLibrary(baseUrl, key, token)
 
         val favorites = getFavorites.await()
         val chaptersByManga = mutableMapOf<Long, List<Chapter>>()
+        for (manga in favorites) chaptersByManga[manga.id] = getChaptersByMangaId.await(manga.id)
 
-        for (manga in favorites) {
-            val chapters = getChaptersByMangaId.await(manga.id)
-            chaptersByManga[manga.id] = chapters
+        val newRows = mutableListOf<JsonObject>()
+        var updated = 0
+        var merged = 0
+
+        // Favorites that share a title (for example the same series added from two sources) become ONE entry.
+        for (group in favorites.groupBy { titleKey(it.title, guessType(it)) }.values) {
+            val manga = group.maxByOrNull { m -> chaptersByManga[m.id].orEmpty().count { it.read } } ?: continue
+            val chapters = chaptersByManga[manga.id].orEmpty()
             val readCount = chapters.count { it.read }
             val unreadCount = chapters.size - readCount
             val lastRead = chapters
@@ -126,7 +138,9 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
                 else -> "continue"
             }
 
-            val current = existing[manga.id]
+            // Match by the app's own id first, then by title, so a re-installed app or a second source
+            // never creates a duplicate; the existing entry (with its rating and notes) is reused.
+            val current = findRow(library, manga)
             if (current == null) {
                 newRows += buildJsonObject {
                     put("mihon_id", manga.id)
@@ -140,9 +154,19 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
                 val keepStatus = current.status == "dropped" || current.status == "hold"
                 val status = if (keepStatus) current.status.orEmpty() else derivedStatus
                 val chapterChanged = chapterText != null && chapterText != current.chapter
-                if (status != current.status || chapterChanged) {
-                    patch(baseUrl, key, token, manga.id, status, if (chapterChanged) chapterText else null)
+                val adopt = current.mihonId != manga.id
+                if (status != current.status || chapterChanged || adopt) {
+                    patch(
+                        baseUrl,
+                        key,
+                        token,
+                        current.id,
+                        status,
+                        if (chapterChanged) chapterText else null,
+                        if (adopt) manga.id else null,
+                    )
                     updated++
+                    if (adopt) merged++
                 }
             }
         }
@@ -150,15 +174,16 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
         newRows.chunked(100).forEach { insert(baseUrl, key, token, it) }
 
         // Reading time and per-chapter history. A failure here must not hide the library sync above.
-        val libraryRows = if (newRows.isEmpty()) existing else fetchExisting(baseUrl, key, token)
+        val refreshed = if (newRows.isEmpty() && merged == 0) library else fetchLibrary(baseUrl, key, token)
         val historySummary = try {
-            syncHistory(baseUrl, key, token, favorites, chaptersByManga, libraryRows)
+            syncHistory(baseUrl, key, token, favorites, chaptersByManga, refreshed)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e)
             "history failed (${e.message})"
         }
-        return "synced (${newRows.size} new, $updated updated), $historySummary"
+        val mergedText = if (merged > 0) ", $merged matched by title" else ""
+        return "synced (${newRows.size} new, $updated updated$mergedText), $historySummary"
     }
 
     private suspend fun login(baseUrl: String, key: String, email: String, password: String): String {
@@ -176,32 +201,47 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
             ?: throw IOException("login failed, no access token")
     }
 
-    private suspend fun fetchExisting(baseUrl: String, key: String, token: String): Map<Long, Existing> {
-        val result = mutableMapOf<Long, Existing>()
+    private suspend fun fetchLibrary(baseUrl: String, key: String, token: String): LibraryIndex {
+        val rows = mutableListOf<LibraryRow>()
         var offset = 0
         while (true) {
-            val url = "$baseUrl/rest/v1/library?select=id,mihon_id,status,chapter" +
-                "&mihon_id=not.is.null&order=mihon_id&limit=$PAGE_SIZE&offset=$offset"
-            val rows = json.parseToJsonElement(call(builder(url, key, token).get().build())).jsonArray
-            for (row in rows) {
+            val url = "$baseUrl/rest/v1/library?select=id,mihon_id,title,type,status,chapter" +
+                "&order=id&limit=$PAGE_SIZE&offset=$offset"
+            val page = json.parseToJsonElement(call(builder(url, key, token).get().build())).jsonArray
+            for (row in page) {
                 val obj = row.jsonObject
-                val id = obj["mihon_id"]?.jsonPrimitive?.longOrNull ?: continue
-                result[id] = Existing(
-                    id = obj["id"]?.jsonPrimitive?.longOrNull,
+                val id = obj["id"]?.jsonPrimitive?.longOrNull ?: continue
+                rows += LibraryRow(
+                    id = id,
+                    mihonId = obj["mihon_id"]?.jsonPrimitive?.longOrNull,
+                    title = obj["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    type = obj["type"]?.jsonPrimitive?.contentOrNull,
                     status = obj["status"]?.jsonPrimitive?.contentOrNull,
                     chapter = obj["chapter"]?.jsonPrimitive?.contentOrNull,
                 )
             }
-            if (rows.size < PAGE_SIZE) break
+            if (page.size < PAGE_SIZE) break
             offset += PAGE_SIZE
         }
-        return result
+        // With several rows of the same title, the oldest one (the one you rated and edited) is the match.
+        val byKey = rows.groupBy { titleKey(it.title, it.type) }.mapValues { (_, list) -> list.minBy { it.id } }
+        val byMihonId = rows.mapNotNull { row -> row.mihonId?.let { it to row } }.toMap()
+        return LibraryIndex(byMihonId, byKey)
+    }
+
+    private fun titleKey(title: String, type: String?): String {
+        val base = title.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        return if (type == "novel") "$base|novel" else base
+    }
+
+    private fun findRow(library: LibraryIndex, manga: Manga): LibraryRow? {
+        return library.byMihonId[manga.id] ?: library.byKey[titleKey(manga.title, guessType(manga))]
     }
 
     /**
      * Sends Mihon's reading history to Supabase:
      * - "reading_log": one row per title per day (chapters read, minutes, chapter range), replaced on every sync.
-     * - "reading_history": one row per chapter with the time spent on it, upserted on every sync.
+     * - "reading_history": one row per chapter with the time spent on it, replaced on every sync.
      * Mihon keeps one history entry per chapter (last read time + total time spent), so a chapter that was read
      * over several days is counted on the day it was last read.
      */
@@ -211,7 +251,7 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
         token: String,
         favorites: List<Manga>,
         chaptersByManga: Map<Long, List<Chapter>>,
-        libraryRows: Map<Long, Existing>,
+        library: LibraryIndex,
     ): String {
         class Day(val libraryId: Long, val date: String, val totalChapters: Int) {
             var chapters = 0
@@ -227,7 +267,7 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
         val chapterRows = mutableListOf<JsonObject>()
 
         for (manga in favorites) {
-            val libraryId = libraryRows[manga.id]?.id ?: continue
+            val libraryId = findRow(library, manga)?.id ?: continue
             val chapters = chaptersByManga[manga.id].orEmpty()
             val byId = chapters.associateBy { it.id }
             for (history in getHistory.await(manga.id)) {
@@ -235,7 +275,7 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
                 if (millis <= 0) continue
                 val chapter = byId[history.chapterId] ?: continue
                 val date = dayFormat.format(Date(millis))
-                val day = days.getOrPut("${manga.id}|$date") { Day(libraryId, date, chapters.size) }
+                val day = days.getOrPut("$libraryId|$date") { Day(libraryId, date, chapters.size) }
                 day.chapters++
                 day.millis += history.readDuration
                 if (chapter.isRecognizedNumber) day.numbers += chapter.chapterNumber
@@ -271,15 +311,13 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
             call(delete)
             dayRows.chunked(500).forEach { postRows(baseUrl, key, token, "reading_log", "return=minimal", it) }
         }
-        chapterRows.chunked(500).forEach {
-            postRows(
-                baseUrl,
-                key,
-                token,
-                "reading_history?on_conflict=mihon_chapter_id",
-                "resolution=merge-duplicates,return=minimal",
-                it,
-            )
+        if (chapterRows.isNotEmpty()) {
+            val deleteChapters = builder("$baseUrl/rest/v1/reading_history?mihon_chapter_id=not.is.null", key, token)
+                .header("Prefer", "return=minimal")
+                .delete()
+                .build()
+            call(deleteChapters)
+            chapterRows.chunked(500).forEach { postRows(baseUrl, key, token, "reading_history", "return=minimal", it) }
         }
         return "history: ${dayRows.size} days, ${chapterRows.size} chapters"
     }
@@ -318,15 +356,17 @@ class HikiSyncWorker(private val context: Context, workerParams: WorkerParameter
         baseUrl: String,
         key: String,
         token: String,
-        mangaId: Long,
+        rowId: Long,
         status: String,
         chapter: String?,
+        mihonId: Long?,
     ) {
         val body = buildJsonObject {
             put("status", status)
             if (chapter != null) put("chapter", chapter)
+            if (mihonId != null) put("mihon_id", mihonId)
         }
-        val request = builder("$baseUrl/rest/v1/library?mihon_id=eq.$mangaId", key, token)
+        val request = builder("$baseUrl/rest/v1/library?id=eq.$rowId", key, token)
             .header("Prefer", "return=minimal")
             .patch(body.toString().toRequestBody(jsonMime))
             .build()
