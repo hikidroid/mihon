@@ -1,5 +1,11 @@
 package eu.kanade.presentation.manga.components
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +39,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Rate a title (rating and satisfaction) and write a post for it, saved straight to the website.
@@ -61,6 +72,10 @@ fun HikiRateDialog(
     var postTitle by remember { mutableStateOf("") }
     var postBody by remember { mutableStateOf("") }
     var postTags by remember { mutableStateOf("") }
+    var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        photos = (photos + uris).distinct().take(MAX_PHOTOS)
+    }
 
     LaunchedEffect(title) {
         try {
@@ -87,6 +102,7 @@ fun HikiRateDialog(
         val titleText = postTitle
         val bodyText = postBody
         val tagsText = postTags
+        val photoUris = photos
         scope.launch {
             busy = true
             message = null
@@ -101,7 +117,8 @@ fun HikiRateDialog(
                         api.saveRating(id, newRating, newSatisfaction)
                     } else {
                         require(titleText.isNotBlank()) { "Post title is required" }
-                        api.createPost(id, titleText.trim(), bodyText.trim(), parseTags(tagsText))
+                        val images = photoUris.map { readImage(context, it) }
+                        api.createPost(id, titleText.trim(), bodyText.trim(), parseTags(tagsText), images)
                     }
                 }
                 context.toast(if (currentTab == 0) "Rating saved" else "Post published")
@@ -174,6 +191,28 @@ fun HikiRateDialog(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(
+                                onClick = { picker.launch("image/*") },
+                                enabled = !busy && photos.size < MAX_PHOTOS,
+                            ) {
+                                Text(text = "Add photos")
+                            }
+                            if (photos.isNotEmpty()) {
+                                TextButton(onClick = { photos = emptyList() }, enabled = !busy) {
+                                    Text(text = "Clear")
+                                }
+                            }
+                        }
+                        Text(
+                            text = if (photos.isEmpty()) {
+                                "No photos (up to $MAX_PHOTOS)"
+                            } else {
+                                "${photos.size} photo(s) selected (up to $MAX_PHOTOS)"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
                 message?.let {
@@ -193,6 +232,37 @@ fun HikiRateDialog(
             }
         },
     )
+}
+
+private const val MAX_PHOTOS = 4
+
+/** Reads a picked image, shrinks it to at most 1400 px on the long side and returns it as JPEG bytes. */
+private fun readImage(context: Context, uri: Uri): ByteArray {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Could not read the selected image")
+
+    var sample = 1
+    while (max(bounds.outWidth, bounds.outHeight) / sample > 2800) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        ?: throw IOException("Could not read the selected image")
+
+    val scale = min(1f, 1400f / max(decoded.width, decoded.height))
+    val bitmap = if (scale < 1f) {
+        Bitmap.createScaledBitmap(
+            decoded,
+            (decoded.width * scale).roundToInt().coerceAtLeast(1),
+            (decoded.height * scale).roundToInt().coerceAtLeast(1),
+            true,
+        )
+    } else {
+        decoded
+    }
+    val out = ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+    return out.toByteArray()
 }
 
 private fun formatScore(value: Double): String {

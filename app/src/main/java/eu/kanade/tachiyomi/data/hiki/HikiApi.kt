@@ -17,9 +17,11 @@ import kotlinx.serialization.json.put
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.util.UUID
 
 /**
  * Small client for the website's Supabase tables, used to rate a title and to write a post
@@ -95,15 +97,23 @@ class HikiApi(
         call(request)
     }
 
-    suspend fun createPost(entryId: Long, title: String, body: String, tags: List<String>) {
+    /** Uploads the photos (already shrunk JPEG bytes) to the "images" bucket, then writes the post. */
+    suspend fun createPost(
+        entryId: Long,
+        title: String,
+        body: String,
+        tags: List<String>,
+        images: List<ByteArray> = emptyList(),
+    ) {
         val config = config()
         val token = login(config)
+        val urls = images.map { upload(config, token, it) }
         val payload = buildJsonObject {
             put("library_id", entryId)
             put("title", title)
             put("body", body)
             put("tags", JsonArray(tags.map { JsonPrimitive(it) }))
-            put("images", JsonArray(emptyList()))
+            put("images", JsonArray(urls.map { JsonPrimitive(it) }))
         }
         val url = config.baseUrl.toHttpUrl().newBuilder().addPathSegments("rest/v1/posts").build()
         val request = builder(url, config.key, token)
@@ -111,6 +121,18 @@ class HikiApi(
             .post(payload.toString().toRequestBody(jsonMime))
             .build()
         call(request)
+    }
+
+    private suspend fun upload(config: Config, token: String, bytes: ByteArray): String {
+        val name = UUID.randomUUID().toString() + ".jpg"
+        val url = config.baseUrl.toHttpUrl().newBuilder()
+            .addPathSegments("storage/v1/object/images/$name")
+            .build()
+        val request = builder(url, config.key, token)
+            .post(bytes.toRequestBody("image/jpeg".toMediaType()))
+            .build()
+        call(request)
+        return "${config.baseUrl}/storage/v1/object/public/images/$name"
     }
 
     private suspend fun login(config: Config): String {
