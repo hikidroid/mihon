@@ -1,0 +1,216 @@
+package eu.kanade.presentation.manga.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.data.hiki.HikiApi
+import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import mihon.app.di.appGraph
+
+/**
+ * Rate a title (rating and satisfaction) and write a post for it, saved straight to the website.
+ */
+@Composable
+fun HikiRateDialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+) {
+    val context = LocalContext.current
+    val api = remember {
+        val graph = context.appGraph
+        HikiApi(graph.networkHelper, graph.json, graph.hikiSyncPreferences)
+    }
+    val scope = rememberCoroutineScope()
+
+    var tab by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var entryId by remember { mutableStateOf<Long?>(null) }
+    var rating by remember { mutableStateOf("") }
+    var satisfaction by remember { mutableStateOf("") }
+    var currentRating by remember { mutableStateOf<String?>(null) }
+    var currentSatisfaction by remember { mutableStateOf<String?>(null) }
+    var postTitle by remember { mutableStateOf("") }
+    var postBody by remember { mutableStateOf("") }
+    var postTags by remember { mutableStateOf("") }
+
+    LaunchedEffect(title) {
+        try {
+            val entry = withContext(Dispatchers.IO) { api.findEntry(title) }
+            entryId = entry?.id
+            if (entry == null) {
+                message = "This title is not on your website yet. Run Sync now first."
+            } else {
+                currentRating = entry.rating?.let { formatScore(it) }
+                currentSatisfaction = entry.satisfaction?.let { formatScore(it) }
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            message = e.message ?: "Could not reach the website"
+        }
+        loading = false
+    }
+
+    val submit: () -> Unit = submit@{
+        val id = entryId ?: return@submit
+        val currentTab = tab
+        val ratingText = rating
+        val satisfactionText = satisfaction
+        val titleText = postTitle
+        val bodyText = postBody
+        val tagsText = postTags
+        scope.launch {
+            busy = true
+            message = null
+            try {
+                withContext(Dispatchers.IO) {
+                    if (currentTab == 0) {
+                        val newRating = parseScore(ratingText, 0.0, "Rating")
+                        val newSatisfaction = parseScore(satisfactionText, 1.0, "Satisfaction")
+                        require(newRating != null || newSatisfaction != null) {
+                            "Type a new rating or satisfaction, or close this window to keep the current ones"
+                        }
+                        api.saveRating(id, newRating, newSatisfaction)
+                    } else {
+                        require(titleText.isNotBlank()) { "Post title is required" }
+                        api.createPost(id, titleText.trim(), bodyText.trim(), parseTags(tagsText))
+                    }
+                }
+                context.toast(if (currentTab == 0) "Rating saved" else "Post published")
+                onDismissRequest()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                message = e.message ?: "Something went wrong"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismissRequest() },
+        title = { Text(text = title, maxLines = 2) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                if (loading) {
+                    Text(text = "Loading...")
+                } else if (entryId != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Rate") })
+                        FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Post") })
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (tab == 0) {
+                        OutlinedTextField(
+                            value = rating,
+                            onValueChange = { rating = it },
+                            label = { Text("Rating (0 to 10)") },
+                            placeholder = { currentRating?.let { Text(it) } },
+                            supportingText = { Text(currentRating?.let { "Current on website: $it (leave empty to keep)" } ?: "Not rated yet") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = satisfaction,
+                            onValueChange = { satisfaction = it },
+                            label = { Text("Satisfaction (1 to 10)") },
+                            placeholder = { currentSatisfaction?.let { Text(it) } },
+                            supportingText = { Text(currentSatisfaction?.let { "Current on website: $it (leave empty to keep)" } ?: "No satisfaction yet") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = postTitle,
+                            onValueChange = { postTitle = it },
+                            label = { Text("Post title") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = postBody,
+                            onValueChange = { postBody = it },
+                            label = { Text("Write something") },
+                            minLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = postTags,
+                            onValueChange = { postTags = it },
+                            label = { Text("Tags, separated by commas") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                message?.let {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(text = it, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = submit, enabled = !loading && !busy && entryId != null) {
+                Text(text = if (tab == 0) "Save rating" else "Post")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest, enabled = !busy) {
+                Text(text = "Close")
+            }
+        },
+    )
+}
+
+private fun formatScore(value: Double): String {
+    return if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()
+}
+
+/** Accepts a dot or a comma as the decimal separator and keeps one decimal. Empty means no value. */
+private fun parseScore(text: String, min: Double, name: String): Double? {
+    val clean = text.trim().replace(',', '.')
+    if (clean.isEmpty()) return null
+    val value = clean.toDoubleOrNull() ?: throw IllegalArgumentException("$name must be a number")
+    if (value < min || value > 10.0) throw IllegalArgumentException("$name must be from ${min.toInt()} to 10")
+    return Math.round(value * 10) / 10.0
+}
+
+private fun parseTags(text: String): List<String> {
+    return text.split(',')
+        .map { it.trim().lowercase().removePrefix("#") }
+        .filter { it.isNotEmpty() }
+        .distinct()
+}

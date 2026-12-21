@@ -64,6 +64,7 @@ fun MangaToolbar(
         navigateUp = navigateUp,
         actions = {
             var downloadExpanded by remember { mutableStateOf(false) }
+            var showHiki by remember { mutableStateOf(false) }
             if (onClickDownload != null) {
                 val onDismissRequest = { downloadExpanded = false }
                 DownloadDropdownMenu(
@@ -146,8 +147,17 @@ fun MangaToolbar(
                             onClick = onClickEditNotes,
                         ),
                     )
+                    add(
+                        AppBar.OverflowAction(
+                            title = "Rate & post (Dragon Scroll)",
+                            onClick = { showHiki = true },
+                        ),
+                    )
                 },
             )
+            if (showHiki) {
+                HikiRateDialog(title = title, onDismissRequest = { showHiki = false })
+            }
         },
         isActionMode = isActionMode,
         onCancelActionMode = onCancelActionMode,
