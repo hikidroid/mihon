@@ -6,7 +6,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.DropdownMenuItem
@@ -33,6 +36,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
@@ -57,6 +62,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
@@ -101,11 +108,16 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.DragonCrownCrest
+import tachiyomi.presentation.core.components.dragonScaleBackground
+import tachiyomi.presentation.core.components.dragonScrollPanel
+import tachiyomi.presentation.core.components.material.ButtonColors
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.dragonPalette
 import tachiyomi.presentation.core.util.clickableNoIndication
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import kotlin.math.roundToInt
@@ -124,7 +136,7 @@ fun MangaInfoBox(
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
+    Box(modifier = modifier.dragonScaleBackground()) {
         // Backdrop
         val backdropGradientColors = listOf(
             Color.Transparent,
@@ -190,7 +202,8 @@ fun MangaActionRow(
     onEditCategory: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val defaultActionButtonColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
+    val palette = dragonPalette
+    val defaultActionButtonColor = palette.mute
 
     // TODO: show something better when using custom interval
     val nextUpdateDays = remember(nextUpdate) {
@@ -202,7 +215,10 @@ fun MangaActionRow(
         }
     }
 
-    Row(modifier = modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) {
+    Row(
+        modifier = modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         MangaActionButton(
             title = if (favorite) {
                 stringResource(MR.strings.in_library)
@@ -210,7 +226,8 @@ fun MangaActionRow(
                 stringResource(MR.strings.add_to_library)
             },
             icon = if (favorite) MaterialSymbols.RoundedFilled.Favorite else MaterialSymbols.Rounded.Favorite,
-            color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
+            color = if (favorite) palette.acc else defaultActionButtonColor,
+            isActive = favorite,
             onClick = onAddToLibraryClicked,
             onLongClick = onEditCategory,
         )
@@ -225,7 +242,8 @@ fun MangaActionRow(
                 )
             },
             icon = MaterialSymbols.Rounded.HourglassEmpty,
-            color = if (isUserIntervalMode) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
+            color = if (isUserIntervalMode) palette.acc else defaultActionButtonColor,
+            isActive = isUserIntervalMode,
             onClick = { onEditIntervalClicked?.invoke() },
         )
         MangaActionButton(
@@ -235,7 +253,8 @@ fun MangaActionRow(
                 pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
             },
             icon = if (trackingCount == 0) MaterialSymbols.Rounded.Sync else MaterialSymbols.Rounded.Check,
-            color = if (trackingCount == 0) defaultActionButtonColor else MaterialTheme.colorScheme.primary,
+            color = if (trackingCount == 0) defaultActionButtonColor else palette.acc,
+            isActive = trackingCount > 0,
             onClick = onTrackingClicked,
         )
         if (onWebViewClicked != null) {
@@ -243,6 +262,7 @@ fun MangaActionRow(
                 title = stringResource(MR.strings.action_web_view),
                 icon = MaterialSymbols.Rounded.Public,
                 color = defaultActionButtonColor,
+                isActive = false,
                 onClick = onWebViewClicked,
                 onLongClick = onWebViewLongClicked,
             )
@@ -274,8 +294,13 @@ fun ExpandableMangaDescription(
             notes = notes,
             onEditNotesClicked = onEditNotes,
             modifier = Modifier
-                .padding(top = 8.dp)
-                .padding(horizontal = 16.dp)
+                .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                .dragonScrollPanel(
+                    shape = RoundedCornerShape(10.dp),
+                    accentStart = true,
+                    cornerBracket = false,
+                )
+                .padding(12.dp)
                 .clickableNoIndication { onExpanded(!expanded) },
         )
         val tags = tagsProvider()
@@ -362,14 +387,10 @@ private fun MangaAndSourceTitlesLarge(
             .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        MangaCover.Book(
+        DragonRelicFramedCover(
             modifier = Modifier.fillMaxWidth(0.65f),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(manga)
-                .crossfade(true)
-                .build(),
-            contentDescription = stringResource(MR.strings.manga_cover),
-            onClick = onCoverClick,
+            manga = manga,
+            onCoverClick = onCoverClick,
         )
         Spacer(modifier = Modifier.height(16.dp))
         MangaContentInfo(
@@ -403,16 +424,12 @@ private fun MangaAndSourceTitlesSmall(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MangaCover.Book(
+        DragonRelicFramedCover(
             modifier = Modifier
-                .sizeIn(maxWidth = 100.dp)
+                .sizeIn(maxWidth = 108.dp)
                 .align(Alignment.Top),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(manga)
-                .crossfade(true)
-                .build(),
-            contentDescription = stringResource(MR.strings.manga_cover),
-            onClick = onCoverClick,
+            manga = manga,
+            onCoverClick = onCoverClick,
         )
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -432,6 +449,52 @@ private fun MangaAndSourceTitlesSmall(
 }
 
 @Composable
+private fun DragonRelicFramedCover(
+    manga: Manga,
+    onCoverClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = dragonPalette
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 7.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            palette.goldHi,
+                            palette.goldMid,
+                            palette.goldLo,
+                            palette.goldHi,
+                        ),
+                    ),
+                )
+                .padding(2.5.dp)
+                .clip(RoundedCornerShape(7.5.dp))
+                .border(0.8.dp, Color(0x6628140F), RoundedCornerShape(7.5.dp)),
+        ) {
+            MangaCover.Book(
+                modifier = Modifier.fillMaxWidth(),
+                data = ImageRequest.Builder(LocalContext.current)
+                    .data(manga)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = stringResource(MR.strings.manga_cover),
+                shape = RoundedCornerShape(7.dp),
+                onClick = onCoverClick,
+            )
+        }
+        DragonCrownCrest(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .size(width = 52.dp, height = 16.dp),
+        )
+    }
+}
+
+@Composable
 private fun ColumnScope.MangaContentInfo(
     title: String,
     author: String?,
@@ -446,6 +509,8 @@ private fun ColumnScope.MangaContentInfo(
     val context = LocalContext.current
     Text(
         text = title.ifBlank { stringResource(MR.strings.unknown_title) },
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Bold,
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.clickableNoIndication(
             onLongClick = {
@@ -675,7 +740,7 @@ private fun MangaSummary(
                 }
             },
             {
-                val colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background)
+                val colors = listOf(Color.Transparent, dragonPalette.surf)
                 Box(
                     modifier = Modifier.background(Brush.verticalGradient(colors = colors)),
                     contentAlignment = Alignment.Center,
@@ -686,7 +751,7 @@ private fun MangaSummary(
                         contentDescription = stringResource(
                             if (expanded) MR.strings.manga_info_collapse else MR.strings.manga_info_expand,
                         ),
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = dragonPalette.gold,
                         modifier = Modifier.background(Brush.radialGradient(colors = colors.asReversed())),
                     )
                 }
@@ -722,10 +787,17 @@ private fun TagsChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val palette = dragonPalette
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
         SuggestionChip(
             modifier = modifier,
             onClick = onClick,
+            shape = RoundedCornerShape(99.dp),
+            border = BorderStroke(0.9.dp, palette.goldLine),
+            colors = SuggestionChipDefaults.suggestionChipColors(
+                containerColor = palette.surf,
+                labelColor = palette.text,
+            ),
             label = { Text(text = text, style = MaterialTheme.typography.bodySmall) },
         )
     }
@@ -736,13 +808,24 @@ private fun RowScope.MangaActionButton(
     title: String,
     icon: ImageVector,
     color: Color,
+    isActive: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val palette = dragonPalette
     TextButton(
         onClick = onClick,
         modifier = Modifier.weight(1f),
         onLongClick = onLongClick,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(0.9.dp, if (isActive) palette.gold else palette.goldLine),
+        colors = ButtonColors(
+            containerColor = if (isActive) palette.accSoft else palette.surf.copy(alpha = 0.8f),
+            contentColor = color,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = color.copy(alpha = DISABLED_ALPHA),
+        ),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
@@ -755,7 +838,9 @@ private fun RowScope.MangaActionButton(
             Text(
                 text = title,
                 color = color,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
         }

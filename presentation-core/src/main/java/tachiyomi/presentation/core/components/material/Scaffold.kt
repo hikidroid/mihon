@@ -1,5 +1,6 @@
 package tachiyomi.presentation.core.components.material
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import tachiyomi.presentation.core.components.dragonScaleBackground
 
 @Composable
 fun Scaffold(
@@ -43,8 +45,21 @@ fun Scaffold(
     var fabHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 
+    val useDragonPattern = containerColor != Color.Transparent
+    val resolvedContainerColor = if (useDragonPattern) Color.Transparent else containerColor
+
     androidx.compose.material3.Scaffold(
-        modifier = modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection),
+        modifier = modifier
+            .then(
+                if (useDragonPattern) {
+                    Modifier
+                        .background(containerColor)
+                        .dragonScaleBackground()
+                } else {
+                    Modifier
+                },
+            )
+            .nestedScroll(topBarScrollBehavior.nestedScrollConnection),
         topBar = { topBar(topBarScrollBehavior) },
         bottomBar = bottomBar,
         snackbarHost = snackbarHost,
@@ -54,7 +69,7 @@ fun Scaffold(
             }
         },
         floatingActionButtonPosition = floatingActionButtonPosition,
-        containerColor = containerColor,
+        containerColor = resolvedContainerColor,
         contentColor = contentColor,
         contentWindowInsets = contentWindowInsets,
     ) { contentPadding ->

@@ -60,10 +60,10 @@ private fun MangaItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Box(modifier = Modifier.width(96.dp)) {
+    Box(modifier = Modifier.width(116.dp)) {
         MangaComfortableGridItem(
             title = title,
-            titleMaxLines = 3,
+            titleMaxLines = 2,
             coverData = cover,
             coverBadgeStart = {
                 InLibraryBadge(enabled = isFavorite)

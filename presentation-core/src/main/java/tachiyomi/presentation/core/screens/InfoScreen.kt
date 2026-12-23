@@ -1,5 +1,6 @@
 package tachiyomi.presentation.core.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,14 +26,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Newspaper
+import tachiyomi.presentation.core.components.DragonScrollRodDivider
+import tachiyomi.presentation.core.components.dragonTopTrimBar
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.theme.dragonPalette
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 
 @Composable
@@ -48,19 +53,20 @@ fun InfoScreen(
     rejectAction: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val palette = dragonPalette
     Scaffold(
+        modifier = Modifier.dragonTopTrimBar(),
         bottomBar = {
-            val strokeWidth = Dp.Hairline
-            val borderColor = MaterialTheme.colorScheme.outline
+            val borderColor = palette.goldLine
             Column(
                 modifier = Modifier
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(palette.surf)
                     .drawBehind {
                         drawLine(
                             borderColor,
                             Offset(0f, 0f),
                             Offset(size.width, 0f),
-                            strokeWidth.value,
+                            1.dp.toPx(),
                         )
                     }
                     .windowInsetsPadding(NavigationBarDefaults.windowInsets)
@@ -73,14 +79,20 @@ fun InfoScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = canAccept,
                     onClick = onAcceptClick,
+                    border = BorderStroke(1.dp, palette.goldLine),
                 ) {
-                    Text(text = acceptText)
+                    Text(
+                        text = acceptText,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
                 if (rejectText != null && onRejectClick != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall)) {
                         OutlinedButton(
                             modifier = Modifier.weight(1f),
                             onClick = onRejectClick,
+                            border = BorderStroke(1.dp, palette.goldLine),
                         ) {
                             Text(text = rejectText)
                         }
@@ -114,10 +126,12 @@ fun InfoScreen(
                 modifier = Modifier
                     .padding(bottom = MaterialTheme.padding.small)
                     .size(48.dp),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = palette.acc,
             )
             Text(
                 text = headingText,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.headlineLarge,
             )
             Text(
@@ -127,6 +141,7 @@ fun InfoScreen(
                     .padding(vertical = MaterialTheme.padding.small),
                 style = MaterialTheme.typography.titleSmall,
             )
+            DragonScrollRodDivider(modifier = Modifier.padding(bottom = MaterialTheme.padding.small))
 
             content()
         }

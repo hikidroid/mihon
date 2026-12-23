@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -15,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import tachiyomi.presentation.core.components.dragonScrollPanel
 
 @Composable
 fun AlertDialogContent(
@@ -77,7 +79,12 @@ fun AlertDialogContent(
 ) {
     Column(
         modifier = modifier
-            .sizeIn(minWidth = MinWidth, maxWidth = MaxWidth),
+            .sizeIn(minWidth = MinWidth, maxWidth = MaxWidth)
+            .dragonScrollPanel(
+                shape = RoundedCornerShape(14.dp),
+                accentTop = true,
+                cornerBracket = true,
+            ),
     ) {
         if (icon != null || title != null) {
             Column(

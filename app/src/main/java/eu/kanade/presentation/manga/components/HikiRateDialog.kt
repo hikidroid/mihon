@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,6 +31,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.data.hiki.HikiApi
@@ -39,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
+import tachiyomi.presentation.core.theme.dragonPalette
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.math.max
@@ -132,17 +136,48 @@ fun HikiRateDialog(
         }
     }
 
+    val palette = dragonPalette
     AlertDialog(
         onDismissRequest = { if (!busy) onDismissRequest() },
-        title = { Text(text = title, maxLines = 2) },
+        containerColor = palette.surf,
+        title = {
+            Text(
+                text = title,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+            )
+        },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 if (loading) {
                     Text(text = "Loading...")
                 } else if (entryId != null) {
+                    val chipColors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.accSoft,
+                        selectedLabelColor = palette.acc,
+                    )
+                    val chipBorder = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = false,
+                        borderColor = palette.goldLine,
+                        selectedBorderColor = palette.gold,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Rate") })
-                        FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Post") })
+                        FilterChip(
+                            selected = tab == 0,
+                            onClick = { tab = 0 },
+                            colors = chipColors,
+                            border = chipBorder,
+                            label = { Text("Rate") },
+                        )
+                        FilterChip(
+                            selected = tab == 1,
+                            onClick = { tab = 1 },
+                            colors = chipColors,
+                            border = chipBorder,
+                            label = { Text("Post") },
+                        )
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     if (tab == 0) {

@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -48,6 +50,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.dragonPalette
 import tachiyomi.presentation.core.util.selectedBackground
 
 @Composable
@@ -72,12 +75,13 @@ fun MangaChapterListItem(
     onChapterSwipe: (LibraryPreferences.ChapterSwipeAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = dragonPalette
     val start = getSwipeAction(
         action = chapterSwipeStartAction,
         read = read,
         bookmark = bookmark,
         downloadState = downloadStateProvider(),
-        background = MaterialTheme.colorScheme.primaryContainer,
+        background = palette.accSoft,
         onSwipe = { onChapterSwipe(chapterSwipeStartAction) },
     )
     val end = getSwipeAction(
@@ -85,7 +89,7 @@ fun MangaChapterListItem(
         read = read,
         bookmark = bookmark,
         downloadState = downloadStateProvider(),
-        background = MaterialTheme.colorScheme.primaryContainer,
+        background = palette.accSoft,
         onSwipe = { onChapterSwipe(chapterSwipeEndAction) },
     )
 
@@ -94,11 +98,20 @@ fun MangaChapterListItem(
         startActions = listOfNotNull(start),
         endActions = listOfNotNull(end),
         swipeThreshold = swipeActionThreshold,
-        backgroundUntilSwipeThreshold = MaterialTheme.colorScheme.surfaceContainerLowest,
+        backgroundUntilSwipeThreshold = palette.parch2,
     ) {
+        val hairlineColor = palette.goldLine.copy(alpha = 0.4f)
         Row(
             modifier = modifier
                 .selectedBackground(selected)
+                .drawBehind {
+                    drawLine(
+                        color = hairlineColor,
+                        start = Offset(16.dp.toPx(), size.height),
+                        end = Offset(size.width - 16.dp.toPx(), size.height),
+                        strokeWidth = 0.7.dp.toPx(),
+                    )
+                }
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
@@ -143,7 +156,7 @@ fun MangaChapterListItem(
                             modifier = Modifier
                                 .height(8.dp)
                                 .padding(end = 4.dp),
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = palette.acc,
                         )
                     }
                     if (bookmark) {
@@ -152,7 +165,7 @@ fun MangaChapterListItem(
                             contentDescription = stringResource(MR.strings.action_filter_bookmarked),
                             modifier = Modifier
                                 .sizeIn(maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp }),
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = palette.gold,
                         )
                     }
                     Text(

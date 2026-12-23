@@ -1,9 +1,11 @@
 package tachiyomi.presentation.core.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
@@ -21,14 +23,26 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import tachiyomi.presentation.core.theme.dragonPalette
+
+val DragonSealShape: Shape = RoundedCornerShape(
+    topStart = 4.dp,
+    topEnd = 10.dp,
+    bottomStart = 10.dp,
+    bottomEnd = 4.dp,
+)
 
 @Composable
 fun BadgeGroup(
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.extraSmall,
+    shape: Shape = DragonSealShape,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Row(modifier = modifier.clip(shape)) {
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .border(width = 0.9.dp, color = dragonPalette.gold, shape = shape),
+    ) {
         content()
     }
 }
@@ -37,8 +51,8 @@ fun BadgeGroup(
 fun Badge(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.secondary,
-    textColor: Color = MaterialTheme.colorScheme.onSecondary,
+    color: Color = dragonPalette.badgeBg,
+    textColor: Color = dragonPalette.goldHi,
     shape: Shape = RectangleShape,
 ) {
     Text(
@@ -46,9 +60,9 @@ fun Badge(
         modifier = modifier
             .clip(shape)
             .background(color)
-            .padding(horizontal = 3.dp, vertical = 1.dp),
+            .padding(horizontal = 5.dp, vertical = 1.5.dp),
         color = textColor,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.Bold,
         maxLines = 1,
         style = MaterialTheme.typography.bodySmall,
     )
@@ -58,8 +72,8 @@ fun Badge(
 fun Badge(
     imageVector: ImageVector,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.secondary,
-    iconColor: Color = MaterialTheme.colorScheme.onSecondary,
+    color: Color = dragonPalette.badgeBg,
+    iconColor: Color = dragonPalette.goldHi,
     shape: Shape = RectangleShape,
 ) {
     val iconContentPlaceholder = "[icon]"
@@ -91,9 +105,9 @@ fun Badge(
         modifier = modifier
             .clip(shape)
             .background(color)
-            .padding(horizontal = 3.dp, vertical = 1.dp),
+            .padding(horizontal = 5.dp, vertical = 1.5.dp),
         color = iconColor,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.Bold,
         maxLines = 1,
         style = MaterialTheme.typography.bodySmall,
     )

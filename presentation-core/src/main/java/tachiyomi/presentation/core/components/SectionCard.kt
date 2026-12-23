@@ -5,14 +5,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.dragonPalette
 
 @Composable
 fun LazyItemScope.SectionCard(
@@ -20,24 +21,31 @@ fun LazyItemScope.SectionCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (titleRes != null) {
-        Text(
-            modifier = Modifier.padding(horizontal = MaterialTheme.padding.extraLarge),
+        DragonKickerHeader(
             text = stringResource(titleRes),
-            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(
+                start = MaterialTheme.padding.medium,
+                end = MaterialTheme.padding.medium,
+                top = MaterialTheme.padding.small,
+            ),
+            textColor = dragonPalette.gold,
         )
     }
 
-    ElevatedCard(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
                 horizontal = MaterialTheme.padding.medium,
                 vertical = MaterialTheme.padding.small,
-            ),
-        shape = MaterialTheme.shapes.extraLarge,
+            )
+            .dragonScrollPanel(
+                shape = RoundedCornerShape(12.dp),
+                accentTop = true,
+                cornerBracket = true,
+            )
+            .padding(MaterialTheme.padding.medium),
     ) {
-        Column(modifier = Modifier.padding(MaterialTheme.padding.medium)) {
-            content()
-        }
+        content()
     }
 }

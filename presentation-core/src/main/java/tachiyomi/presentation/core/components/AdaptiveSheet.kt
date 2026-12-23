@@ -3,12 +3,14 @@ package tachiyomi.presentation.core.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+import tachiyomi.presentation.core.theme.dragonPalette
 
 @Composable
 fun AdaptiveSheet(
@@ -36,6 +39,7 @@ fun AdaptiveSheet(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val palette = dragonPalette
     val scope = rememberCoroutineScope()
     if (isTabletUi) {
         Dialog(
@@ -74,8 +78,9 @@ fun AdaptiveSheet(
                         .safeDrawingPadding()
                         .padding(vertical = 16.dp)
                         .then(modifier),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.surf,
+                    border = BorderStroke(1.5.dp, palette.gold),
                     content = {
                         BackHandler(
                             enabled =
@@ -100,7 +105,7 @@ fun AdaptiveSheet(
             ),
             sheetMaxWidth = 460.dp,
             sheetGesturesEnabled = enableImplicitDismiss,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = palette.surf,
             dragHandle = null,
             properties = ModalBottomSheetProperties(
                 shouldDismissOnBackPress = enableImplicitDismiss,

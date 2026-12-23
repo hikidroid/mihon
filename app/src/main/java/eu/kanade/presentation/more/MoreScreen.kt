@@ -1,8 +1,9 @@
 package eu.kanade.presentation.more
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
@@ -21,6 +22,7 @@ import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.DragonScrollRodDivider
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -47,7 +49,7 @@ fun MoreScreen(
         ScrollbarLazyColumn(contentPadding = contentPadding) {
             item {
                 LogoHeader(
-                    iconPadding = PaddingValues(vertical = 32.dp),
+                    iconPadding = PaddingValues(top = 28.dp, bottom = 8.dp),
                 )
             }
             item {
@@ -69,7 +71,7 @@ fun MoreScreen(
                 )
             }
 
-            item { HorizontalDivider() }
+            item { DragonScrollRodDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
 
             item {
                 val downloadQueueState = downloadQueueStateProvider()
@@ -122,7 +124,7 @@ fun MoreScreen(
                 )
             }
 
-            item { HorizontalDivider() }
+            item { DragonScrollRodDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
 
             item {
                 TextPreferenceWidget(

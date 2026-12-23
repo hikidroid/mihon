@@ -48,6 +48,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,7 +61,10 @@ import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.DragonScrollRodDivider
+import tachiyomi.presentation.core.components.dragonTopTrimBar
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.dragonPalette
 import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 import tachiyomi.presentation.core.util.secondaryItemAlpha
@@ -133,8 +137,12 @@ fun AppBar(
 
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
+    val palette = dragonPalette
+    val isStandardBar = backgroundColor == null
     Column(
-        modifier = modifier,
+        modifier = modifier.then(
+            if (isStandardBar) Modifier.dragonTopTrimBar(thickness = 2.5.dp) else Modifier,
+        ),
     ) {
         TopAppBar(
             navigationIcon = {
@@ -156,12 +164,18 @@ fun AppBar(
             title = titleContent,
             actions = actions,
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
-                    elevation = if (isActionMode) 3.dp else 0.dp,
-                ),
+                containerColor = backgroundColor ?: if (isActionMode) {
+                    palette.parch2
+                } else {
+                    palette.surf
+                },
+                scrolledContainerColor = backgroundColor ?: palette.surf,
             ),
             scrollBehavior = scrollBehavior,
         )
+        if (isStandardBar) {
+            DragonScrollRodDivider()
+        }
     }
 }
 
@@ -175,6 +189,8 @@ fun AppBarTitle(
         title?.let {
             Text(
                 text = it,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -183,6 +199,7 @@ fun AppBarTitle(
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodyMedium,
+                color = dragonPalette.mute,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.basicMarquee(

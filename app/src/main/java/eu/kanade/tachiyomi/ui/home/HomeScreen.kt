@@ -26,9 +26,12 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import tachiyomi.presentation.core.theme.dragonPalette
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -162,8 +165,10 @@ fun HomeScreen() {
         navigationSuiteType = navigationSuiteType,
         state = navigationSuiteState,
         navigationSuiteColors = NavigationSuiteDefaults.colors(
-            navigationRailContainerColor = MaterialTheme.colorScheme
-                .surfaceColorAtElevation(3.dp),
+            navigationBarContainerColor = dragonPalette.surf,
+            navigationBarContentColor = dragonPalette.text,
+            navigationRailContainerColor = dragonPalette.surf,
+            navigationRailContentColor = dragonPalette.text,
         ),
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {
@@ -265,6 +270,8 @@ private fun NavigationSuiteItem(
         label = {
             Text(
                 text = options.title,
+                fontFamily = if (selected) FontFamily.Serif else FontFamily.Default,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

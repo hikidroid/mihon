@@ -13,10 +13,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.theme.dragonPalette
 
 @Composable
 fun RowScope.StatsOverviewItem(
@@ -54,6 +55,7 @@ private fun RowScope.BaseStatsItem(
     subtitleStyle: TextStyle,
     icon: ImageVector? = null,
 ) {
+    val palette = dragonPalette
     Column(
         modifier = Modifier
             .weight(1f)
@@ -63,18 +65,20 @@ private fun RowScope.BaseStatsItem(
     ) {
         Text(
             text = title,
-            style = titleStyle
-                .copy(fontWeight = FontWeight.Bold),
+            style = titleStyle.copy(
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.ExtraBold,
+                fontFeatureSettings = "tnum",
+                color = palette.text,
+            ),
             textAlign = TextAlign.Center,
             maxLines = 1,
         )
         Text(
             text = subtitle,
-            style = subtitleStyle
-                .copy(
-                    color = MaterialTheme.colorScheme.onSurface
-                        .copy(alpha = SECONDARY_ALPHA),
-                ),
+            style = subtitleStyle.copy(
+                color = palette.mute,
+            ),
             textAlign = TextAlign.Center,
         )
         if (icon != null) {
@@ -82,7 +86,7 @@ private fun RowScope.BaseStatsItem(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = palette.gold,
             )
         }
     }
