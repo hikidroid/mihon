@@ -111,7 +111,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.DragonCrownCrest
 import tachiyomi.presentation.core.components.dragonScaleBackground
 import tachiyomi.presentation.core.components.dragonScrollPanel
-import tachiyomi.presentation.core.components.material.ButtonColors
+import tachiyomi.presentation.core.components.material.ButtonDefaults
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.components.material.padding
@@ -819,7 +819,7 @@ private fun RowScope.MangaActionButton(
         onLongClick = onLongClick,
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(0.9.dp, if (isActive) palette.gold else palette.goldLine),
-        colors = ButtonColors(
+        colors = ButtonDefaults.buttonColors(
             containerColor = if (isActive) palette.accSoft else palette.surf.copy(alpha = 0.8f),
             contentColor = color,
             disabledContainerColor = Color.Transparent,
