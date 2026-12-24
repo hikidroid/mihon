@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.data.hiki.HikiApi
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,9 +77,32 @@ fun HikiRateDialog(
     var postTitle by remember { mutableStateOf("") }
     var postBody by remember { mutableStateOf("") }
     var postTags by remember { mutableStateOf("") }
-    var photos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var photos by remember { mutableStateOf<List<ByteArray>>(emptyList()) }
+    var cropRequest by remember { mutableStateOf<CropRequest?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        photos = (photos + uris).distinct().take(MAX_PHOTOS)
+        val room = MAX_PHOTOS - photos.size
+        if (room > 0 && cropRequest == null) {
+            scope.launch {
+                // Each picked photo is shown in the crop screen one after another.
+                for (uri in uris.take(room)) {
+                    val decoded = try {
+                        withContext(Dispatchers.IO) { decodePhoto(context, uri) }
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        message = e.message ?: "Could not read the selected image"
+                        continue
+                    }
+                    val answer = CompletableDeferred<Bitmap?>()
+                    cropRequest = CropRequest(decoded, answer)
+                    val result = answer.await()
+                    cropRequest = null
+                    if (result != null) {
+                        val bytes = withContext(Dispatchers.IO) { encodeJpeg(result) }
+                        photos = photos + bytes
+                    }
+                }
+            }
+        }
     }
 
     LaunchedEffect(title) {
@@ -106,7 +130,7 @@ fun HikiRateDialog(
         val titleText = postTitle
         val bodyText = postBody
         val tagsText = postTags
-        val photoUris = photos
+        val photoBytes = photos
         scope.launch {
             busy = true
             message = null
@@ -121,8 +145,7 @@ fun HikiRateDialog(
                         api.saveRating(id, newRating, newSatisfaction)
                     } else {
                         require(titleText.isNotBlank()) { "Post title is required" }
-                        val images = photoUris.map { readImage(context, it) }
-                        api.createPost(id, titleText.trim(), bodyText.trim(), parseTags(tagsText), images)
+                        api.createPost(id, titleText.trim(), bodyText.trim(), parseTags(tagsText), photoBytes)
                     }
                 }
                 context.toast(if (currentTab == 0) "Rating saved" else "Post published")
@@ -230,7 +253,7 @@ fun HikiRateDialog(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(
                                 onClick = { picker.launch("image/*") },
-                                enabled = !busy && photos.size < MAX_PHOTOS,
+                                enabled = !busy && photos.size < MAX_PHOTOS && cropRequest == null,
                             ) {
                                 Text(text = "Add photos")
                             }
@@ -244,7 +267,7 @@ fun HikiRateDialog(
                             text = if (photos.isEmpty()) {
                                 "No photos (up to $MAX_PHOTOS)"
                             } else {
-                                "${photos.size} photo(s) selected (up to $MAX_PHOTOS)"
+                                "${photos.size} photo(s) ready (up to $MAX_PHOTOS)"
                             },
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -267,12 +290,18 @@ fun HikiRateDialog(
             }
         },
     )
+
+    cropRequest?.let { request ->
+        HikiCropDialog(bitmap = request.bitmap, onDone = { request.result.complete(it) })
+    }
 }
+
+private class CropRequest(val bitmap: Bitmap, val result: CompletableDeferred<Bitmap?>)
 
 private const val MAX_PHOTOS = 4
 
-/** Reads a picked image, shrinks it to at most 1400 px on the long side and returns it as JPEG bytes. */
-private fun readImage(context: Context, uri: Uri): ByteArray {
+/** Reads a picked image and shrinks it to at most 1400 px on the long side. */
+private fun decodePhoto(context: Context, uri: Uri): Bitmap {
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -285,7 +314,7 @@ private fun readImage(context: Context, uri: Uri): ByteArray {
         ?: throw IOException("Could not read the selected image")
 
     val scale = min(1f, 1400f / max(decoded.width, decoded.height))
-    val bitmap = if (scale < 1f) {
+    return if (scale < 1f) {
         Bitmap.createScaledBitmap(
             decoded,
             (decoded.width * scale).roundToInt().coerceAtLeast(1),
@@ -295,6 +324,9 @@ private fun readImage(context: Context, uri: Uri): ByteArray {
     } else {
         decoded
     }
+}
+
+private fun encodeJpeg(bitmap: Bitmap): ByteArray {
     val out = ByteArrayOutputStream()
     bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
     return out.toByteArray()
