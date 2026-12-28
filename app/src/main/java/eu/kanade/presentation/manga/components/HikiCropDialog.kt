@@ -170,9 +170,26 @@ fun HikiCropDialog(
                                                     }
                                                     Rect(start.left, start.top, start.left + w, start.top + h)
                                                 } else {
-                                                    val dx = total.x.coerceIn(min(0f, -start.left), max(0f, dispW - start.right))
-                                                    val dy = total.y.coerceIn(min(0f, -start.top), max(0f, dispH - start.bottom))
-                                                    Rect(start.left + dx, start.top + dy, start.right + dx, start.bottom + dy)
+                                                    val dx = total.x.coerceIn(
+                                                        min(0f, -start.left),
+                                                        max(
+                                                            0f,
+                                                            dispW - start.right,
+                                                        ),
+                                                    )
+                                                    val dy = total.y.coerceIn(
+                                                        min(0f, -start.top),
+                                                        max(
+                                                            0f,
+                                                            dispH - start.bottom,
+                                                        ),
+                                                    )
+                                                    Rect(
+                                                        start.left + dx,
+                                                        start.top + dy,
+                                                        start.right + dx,
+                                                        start.bottom + dy,
+                                                    )
                                                 }
                                             },
                                         )

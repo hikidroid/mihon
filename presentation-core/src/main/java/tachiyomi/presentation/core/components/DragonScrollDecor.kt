@@ -48,7 +48,13 @@ import kotlin.math.ceil
 @Composable
 fun Modifier.dragonScaleBackground(): Modifier {
     val palette = dragonPalette
-    val arcCrimson = if (palette.isDark) Color(0xFFE84A3C).copy(alpha = 0.065f) else Color(0xFFA8261A).copy(alpha = 0.085f)
+    val arcCrimson = if (palette.isDark) {
+        Color(
+            0xFFE84A3C,
+        ).copy(alpha = 0.065f)
+    } else {
+        Color(0xFFA8261A).copy(alpha = 0.085f)
+    }
     val arcGold = if (palette.isDark) Color(0xFFF2C14E).copy(alpha = 0.06f) else Color(0xFFC88A1A).copy(alpha = 0.075f)
     val topGlow = if (palette.isDark) Color(0xFFE84A3C).copy(alpha = 0.08f) else Color(0xFFA8261A).copy(alpha = 0.06f)
 
@@ -361,7 +367,13 @@ fun DragonRelicAura(modifier: Modifier = Modifier) {
             (14f to 218f) to (6f to 224f),
             (14f to 248f) to (7f to 254f),
         ).forEach { (a, b) ->
-            drawLine(palette.acc, pt(a.first, a.second), pt(b.first, b.second), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(
+                palette.acc,
+                pt(a.first, a.second),
+                pt(b.first, b.second),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
         }
 
         // Right wing plume + crimson ribs
@@ -374,7 +386,13 @@ fun DragonRelicAura(modifier: Modifier = Modifier) {
             (206f to 164f) to (214f to 170f),
             (206f to 196f) to (213f to 202f),
         ).forEach { (a, b) ->
-            drawLine(palette.acc, pt(a.first, a.second), pt(b.first, b.second), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(
+                palette.acc,
+                pt(a.first, a.second),
+                pt(b.first, b.second),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
         }
 
         // Bottom corner scales

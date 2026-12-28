@@ -211,7 +211,12 @@ fun HikiRateDialog(
                             onValueChange = { rating = it },
                             label = { Text("Rating (0 to 10)") },
                             placeholder = { currentRating?.let { Text(it) } },
-                            supportingText = { Text(currentRating?.let { "Current on website: $it (leave empty to keep)" } ?: "Not rated yet") },
+                            supportingText = {
+                                Text(
+                                    currentRating?.let { "Current on website: $it (leave empty to keep)" }
+                                        ?: "Not rated yet",
+                                )
+                            },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth(),
@@ -222,7 +227,12 @@ fun HikiRateDialog(
                             onValueChange = { satisfaction = it },
                             label = { Text("Satisfaction (1 to 10)") },
                             placeholder = { currentSatisfaction?.let { Text(it) } },
-                            supportingText = { Text(currentSatisfaction?.let { "Current on website: $it (leave empty to keep)" } ?: "No satisfaction yet") },
+                            supportingText = {
+                                Text(
+                                    currentSatisfaction?.let { "Current on website: $it (leave empty to keep)" }
+                                        ?: "No satisfaction yet",
+                                )
+                            },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth(),
