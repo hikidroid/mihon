@@ -1,10 +1,15 @@
 package eu.kanade.presentation.reader.appbars
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
+import eu.kanade.presentation.manga.components.HikiRateDialog
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
@@ -23,6 +28,8 @@ fun ReaderTopBar(
     onShare: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    var showPost by remember { mutableStateOf(false) }
+
     AppBar(
         modifier = modifier,
         backgroundColor = Color.Transparent,
@@ -73,8 +80,24 @@ fun ReaderTopBar(
                             ),
                         )
                     }
+                    if (mangaTitle != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = "Post to Dragon Scroll",
+                                onClick = { showPost = true },
+                            ),
+                        )
+                    }
                 },
             )
+            if (showPost && mangaTitle != null) {
+                HikiRateDialog(
+                    title = mangaTitle,
+                    onDismissRequest = { showPost = false },
+                    initialTab = 1,
+                    initialPostTitle = chapterTitle.orEmpty(),
+                )
+            }
         },
     )
 }

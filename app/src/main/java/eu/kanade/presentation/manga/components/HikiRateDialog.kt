@@ -57,6 +57,8 @@ import kotlin.math.roundToInt
 fun HikiRateDialog(
     title: String,
     onDismissRequest: () -> Unit,
+    initialTab: Int = 0,
+    initialPostTitle: String = "",
 ) {
     val context = LocalContext.current
     val api = remember {
@@ -65,7 +67,7 @@ fun HikiRateDialog(
     }
     val scope = rememberCoroutineScope()
 
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableStateOf(initialTab) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -74,7 +76,7 @@ fun HikiRateDialog(
     var satisfaction by remember { mutableStateOf("") }
     var currentRating by remember { mutableStateOf<String?>(null) }
     var currentSatisfaction by remember { mutableStateOf<String?>(null) }
-    var postTitle by remember { mutableStateOf("") }
+    var postTitle by remember { mutableStateOf(initialPostTitle) }
     var postBody by remember { mutableStateOf("") }
     var postTags by remember { mutableStateOf("") }
     var photos by remember { mutableStateOf<List<ByteArray>>(emptyList()) }
