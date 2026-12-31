@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import okio.BufferedSource
 import tachiyomi.core.common.util.system.ImageUtil
+import java.nio.ByteBuffer
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -132,13 +133,25 @@ class ImageDecoder(private val resources: ImageSource, private val options: Opti
             val rowBytes = frame.width * bytesPerPixel
             val scale = stripWidth.toFloat() / frame.width
 
+            // "Crop borders": leave out the plain white or black margins around the page
+            val borders = if (options.cropBorders && !isHdr) {
+                findBorders(frame.image, frame.width, frame.height)
+            } else {
+                null
+            }
+            val cropLeft = borders?.get(0) ?: 0
+            val cropTop = borders?.get(1) ?: 0
+            val cropRight = borders?.get(2) ?: frame.width
+            val cropBottom = borders?.get(3) ?: frame.height
+            val contentWidth = cropRight - cropLeft
+
             // Strips of about the same size in bytes, so each takes about as long to upload
             val stripRows = (STRIP_BYTES / (stripWidth * bytesPerPixel)).coerceAtLeast(1)
-            val bandRows = (stripRows / scale).toInt().coerceIn(1, frame.height)
+            val bandRows = (stripRows / scale).toInt().coerceIn(1, cropBottom - cropTop)
             val matrix = Matrix().apply { setScale(scale, scale) }
             val band = createBitmap(frame.width, bandRows, config)
-            val strips = (0..<frame.height step bandRows).map { top ->
-                val rows = min(bandRows, frame.height - top)
+            val strips = (cropTop..<cropBottom step bandRows).map { top ->
+                val rows = min(bandRows, cropBottom - top)
                 if (rows != band.height) band.reconfigure(frame.width, rows, config)
                 band.copyPixelsFromBuffer(
                     frame.image.duplicate().apply {
@@ -146,8 +159,8 @@ class ImageDecoder(private val resources: ImageSource, private val options: Opti
                         limit((top + rows) * rowBytes)
                     },
                 )
-                val strip = if (stripWidth < frame.width) {
-                    Bitmap.createBitmap(band, 0, 0, frame.width, rows, matrix, true)
+                val strip = if (stripWidth < frame.width || contentWidth < frame.width) {
+                    Bitmap.createBitmap(band, cropLeft, 0, contentWidth, rows, matrix, true)
                 } else {
                     band
                 }
@@ -157,6 +170,78 @@ class ImageDecoder(private val resources: ImageSource, private val options: Opti
             band.recycle()
             DecodeResult(image = StripsImage(strips), isSampled = stripWidth < pageWidth)
         }
+    }
+
+    /**
+     * Finds the plain white or black margins around a page, for "Crop borders".
+     * Returns the content as left, top, right and bottom (exclusive) in pixels, or null when there is
+     * nothing to crop: a blank page, or a crop that would leave almost nothing.
+     * Rows and columns are sampled, so a large page is still checked quickly.
+     */
+    private fun findBorders(pixels: ByteBuffer, width: Int, height: Int): IntArray? {
+        val rowStep = (height / SAMPLES_PER_COLUMN).coerceAtLeast(1)
+        val colStep = (width / SAMPLES_PER_ROW).coerceAtLeast(1)
+
+        // 1 = white, 2 = black, 0 = anything else
+        fun kind(x: Int, y: Int): Int {
+            val i = (y * width + x) * 4
+            val r = pixels.get(i).toInt() and 0xFF
+            val g = pixels.get(i + 1).toInt() and 0xFF
+            val b = pixels.get(i + 2).toInt() and 0xFF
+            return when {
+                r >= WHITE_MIN && g >= WHITE_MIN && b >= WHITE_MIN -> 1
+                r <= BLACK_MAX && g <= BLACK_MAX && b <= BLACK_MAX -> 2
+                else -> 0
+            }
+        }
+
+        fun rowBlank(y: Int): Boolean {
+            var white = 0
+            var black = 0
+            var count = 0
+            var x = 0
+            while (x < width) {
+                when (kind(x, y)) {
+                    1 -> white++
+                    2 -> black++
+                }
+                count++
+                x += colStep
+            }
+            return white >= count * BLANK_RATIO || black >= count * BLANK_RATIO
+        }
+
+        var top = 0
+        while (top < height && rowBlank(top)) top++
+        if (top == height) return null
+        var bottom = height - 1
+        while (bottom > top && rowBlank(bottom)) bottom--
+
+        fun columnBlank(x: Int): Boolean {
+            var white = 0
+            var black = 0
+            var count = 0
+            var y = top
+            while (y <= bottom) {
+                when (kind(x, y)) {
+                    1 -> white++
+                    2 -> black++
+                }
+                count++
+                y += rowStep
+            }
+            return white >= count * BLANK_RATIO || black >= count * BLANK_RATIO
+        }
+
+        var left = 0
+        while (left < width && columnBlank(left)) left++
+        var right = width - 1
+        while (right > left && columnBlank(right)) right--
+
+        val contentWidth = right + 1 - left
+        val contentHeight = bottom + 1 - top
+        if (contentWidth < width / MIN_CONTENT_DIVISOR || contentHeight < MIN_CONTENT_HEIGHT) return null
+        return intArrayOf(left, top, right + 1, bottom + 1)
     }
 
     class Factory : Decoder.Factory {
@@ -194,6 +279,21 @@ private const val STRIP_BYTES = 4 * 1024 * 1024
 private const val MAX_PAGE_BYTES = 128 * 1024 * 1024
 
 private const val MAX_STRIP_WIDTH = 4096
+
+// Crop borders: what counts as a blank margin
+private const val WHITE_MIN = 235
+
+private const val BLACK_MAX = 20
+
+private const val BLANK_RATIO = 0.985
+
+private const val SAMPLES_PER_ROW = 200
+
+private const val SAMPLES_PER_COLUMN = 400
+
+private const val MIN_CONTENT_DIVISOR = 4
+
+private const val MIN_CONTENT_HEIGHT = 8
 
 // Each decode holds the whole native frame until its strips are copied, and the reader loads pages ahead in parallel
 private val stripDecodes = Semaphore(1)
